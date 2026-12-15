@@ -4,12 +4,12 @@ import 'package:get/get.dart';
 import '../../../../app/routes/app_routes.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/validators/auth_form_validator.dart';
-import '../controllers/auth_controller.dart';
+import '../controllers/login_controller.dart';
 import '../widgets/auth_page_shell.dart';
 import '../widgets/auth_primary_button.dart';
 import '../widgets/auth_text_field.dart';
 
-class LoginPage extends GetView<AuthController> {
+class LoginPage extends GetView<LoginController> {
   const LoginPage({super.key});
 
   static final _formKey = GlobalKey<FormState>();
@@ -101,9 +101,7 @@ class LoginPage extends GetView<AuthController> {
                     ),
                     const Spacer(),
                     TextButton(
-                      onPressed: () => controller.showFeatureComingLater(
-                        'Password recovery',
-                      ),
+                      onPressed: controller.startPasswordRecovery,
                       style: TextButton.styleFrom(
                         foregroundColor: AppColors.gold,
                         padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -114,13 +112,16 @@ class LoginPage extends GetView<AuthController> {
                 ),
               ),
               const SizedBox(height: 12),
-              AuthPrimaryButton(
-                label: 'Login',
-                onPressed: () {
-                  if (_formKey.currentState?.validate() ?? false) {
-                    controller.continueToDemoHome();
-                  }
-                },
+              Obx(
+                () => AuthPrimaryButton(
+                  label: 'Login',
+                  isLoading: controller.isSubmitting.value,
+                  onPressed: () {
+                    if (_formKey.currentState?.validate() ?? false) {
+                      controller.login();
+                    }
+                  },
+                ),
               ),
               const SizedBox(height: 19),
               Divider(color: Colors.white.withValues(alpha: 0.22)),
@@ -145,6 +146,14 @@ class LoginPage extends GetView<AuthController> {
                       ),
                     ),
                   ],
+                ),
+              ),
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => Get.toNamed(AppRoutes.designer),
+                  icon: const Icon(Icons.design_services_outlined, size: 18),
+                  label: const Text('Designer portal'),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.gold),
                 ),
               ),
             ],

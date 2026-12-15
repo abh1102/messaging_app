@@ -3,16 +3,26 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 
 class AuthPageShell extends StatelessWidget {
-  const AuthPageShell({required this.isSignup, required this.child, super.key});
+  const AuthPageShell({
+    required this.isSignup,
+    required this.child,
+    this.topAction,
+    this.backgroundAsset,
+    super.key,
+  });
 
   final bool isSignup;
   final Widget child;
+  final Widget? topAction;
+  final String? backgroundAsset;
 
   @override
   Widget build(BuildContext context) {
-    final background = isSignup
-        ? 'assets/images/signup_background.jpg'
-        : 'assets/images/auth_scenic_bg.png';
+    final background =
+        backgroundAsset ??
+        (isSignup
+            ? 'assets/images/signup_background.jpg'
+            : 'assets/images/auth_scenic_bg.png');
 
     return Scaffold(
       body: Stack(
@@ -56,6 +66,21 @@ class AuthPageShell extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
+                        if (topAction != null) ...[
+                          Row(
+                            children: [
+                              SizedBox.square(
+                                dimension: 46,
+                                child: Image.asset(
+                                  'assets/images/saanbit_icon.png',
+                                ),
+                              ),
+                              const Spacer(),
+                              topAction!,
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                        ],
                         _BrandHeader(),
                         const SizedBox(height: 22),
                         ConstrainedBox(
@@ -63,7 +88,7 @@ class AuthPageShell extends StatelessWidget {
                           child: child,
                         ),
                         const SizedBox(height: 22),
-                        const _AuthFooter(),
+                        _AuthFooter(centered: topAction != null),
                       ],
                     ),
                   ),
@@ -157,10 +182,23 @@ class _BrandHeader extends StatelessWidget {
 }
 
 class _AuthFooter extends StatelessWidget {
-  const _AuthFooter();
+  const _AuthFooter({required this.centered});
+
+  final bool centered;
 
   @override
   Widget build(BuildContext context) {
+    if (centered) {
+      return Text(
+        'End-to-End Encrypted\n© 2026 Saanbit',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: Colors.white.withValues(alpha: 0.72),
+          fontSize: 13,
+          height: 1.5,
+        ),
+      );
+    }
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 520),
       child: Row(

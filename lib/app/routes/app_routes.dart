@@ -1,6 +1,7 @@
 abstract final class AppRoutes {
   static const login = '/login';
   static const signup = '/signup';
+  static const designer = '/designer';
   static const home = '/home';
   static const homeSection = '/home/section/:name';
   static const settingsSection = '/home/settings/:name';

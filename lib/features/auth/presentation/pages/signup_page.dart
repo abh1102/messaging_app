@@ -4,12 +4,12 @@ import 'package:get/get.dart';
 import '../../../../app/routes/app_routes.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/validators/auth_form_validator.dart';
-import '../controllers/auth_controller.dart';
+import '../controllers/signup_controller.dart';
 import '../widgets/auth_page_shell.dart';
 import '../widgets/auth_primary_button.dart';
 import '../widgets/auth_text_field.dart';
 
-class SignupPage extends GetView<AuthController> {
+class SignupPage extends GetView<SignupController> {
   const SignupPage({super.key});
 
   static final _formKey = GlobalKey<FormState>();
@@ -55,18 +55,25 @@ class SignupPage extends GetView<AuthController> {
                 hintText: 'Username (optional)',
                 prefixIcon: Icons.alternate_email,
                 textInputAction: TextInputAction.next,
-                suffixIcon: TextButton(
-                  onPressed: () =>
-                      controller.showFeatureComingLater('Username search'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.gold,
-                    padding: const EdgeInsets.symmetric(horizontal: 9),
-                    textStyle: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                suffixIcon: Obx(
+                  () => TextButton(
+                    onPressed: controller.isCheckingUsername.value
+                        ? null
+                        : controller.checkUsernameAvailability,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.gold,
+                      padding: const EdgeInsets.symmetric(horizontal: 9),
+                      textStyle: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    child: Text(
+                      controller.isCheckingUsername.value
+                          ? 'Checking'
+                          : 'Find / Buy',
                     ),
                   ),
-                  child: const Text('Find / Buy'),
                 ),
               ),
               const SizedBox(height: 12),
@@ -166,13 +173,16 @@ class SignupPage extends GetView<AuthController> {
                 ),
               ),
               const SizedBox(height: 17),
-              AuthPrimaryButton(
-                label: 'Create Account',
-                onPressed: () {
-                  if (_formKey.currentState?.validate() ?? false) {
-                    controller.continueToDemoHome();
-                  }
-                },
+              Obx(
+                () => AuthPrimaryButton(
+                  label: 'Create Account',
+                  isLoading: controller.isSubmitting.value,
+                  onPressed: () {
+                    if (_formKey.currentState?.validate() ?? false) {
+                      controller.signup();
+                    }
+                  },
+                ),
               ),
               const SizedBox(height: 12),
               Center(

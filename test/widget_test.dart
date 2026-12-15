@@ -1,9 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'package:messaging_app/app/app.dart';
 import 'package:messaging_app/app/routes/app_routes.dart';
+import 'package:messaging_app/features/auth/data/api_http_client.dart';
 
 void main() {
   testWidgets('Saanbit opens the native login screen', (tester) async {
@@ -81,16 +86,23 @@ void main() {
     },
   );
 
-  testWidgets('valid login navigates to the home screen in demo mode', (
-    tester,
-  ) async {
-    await tester.pumpWidget(const SaanbitApp());
+  testWidgets('successful login navigates to the home screen', (tester) async {
+    Get.reset();
+    var requestCount = 0;
+    final api = ApiHttpClient(
+      client: MockClient((request) async {
+        requestCount++;
+        return http.Response(jsonEncode({'token': 'test-token'}), 200);
+      }),
+    );
+    await tester.pumpWidget(SaanbitApp(apiHttpClient: api));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), '1234567890');
     await tester.enterText(find.byType(TextFormField).at(1), 'demo-password');
     await tester.tap(find.text('Login'));
     await tester.pumpAndSettle();
 
+    expect(requestCount, 1);
     expect(find.text('Chats'), findsNWidgets(2));
   });
 
