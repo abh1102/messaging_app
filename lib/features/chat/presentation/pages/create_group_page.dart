@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -33,7 +32,7 @@ class CreateGroupPage extends GetView<CreateGroupController> {
         centerTitle: false,
       ),
       body: Obx(
-            () => ListView(
+        () => ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
           children: [
             // Header
@@ -74,19 +73,12 @@ class CreateGroupPage extends GetView<CreateGroupController> {
 
                   const Row(
                     children: [
-                      Icon(
-                        Icons.info_outline,
-                        size: 14,
-                        color: _muted,
-                      ),
+                      Icon(Icons.info_outline, size: 14, color: _muted),
                       SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           'You can add multiple usernames.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: _muted,
-                          ),
+                          style: TextStyle(fontSize: 12, color: _muted),
                         ),
                       ),
                     ],
@@ -108,10 +100,7 @@ class CreateGroupPage extends GetView<CreateGroupController> {
             const SizedBox(height: 28),
 
             // Permissions
-            _sectionTitle(
-              'GROUP PERMISSIONS',
-              'Choose what members can do',
-            ),
+            _sectionTitle('GROUP PERMISSIONS', 'Choose what members can do'),
 
             const SizedBox(height: 14),
 
@@ -119,13 +108,16 @@ class CreateGroupPage extends GetView<CreateGroupController> {
               decoration: _cardDecoration(),
               child: Column(
                 children: [
-                  for (int i = 0;
-                  i < CreateGroupController.permissionLabels.length;
-                  i++) ...[
+                  for (
+                    int i = 0;
+                    i < CreateGroupController.permissionLabels.length;
+                    i++
+                  ) ...[
                     Builder(
                       builder: (context) {
                         final entry = CreateGroupController
-                            .permissionLabels.entries
+                            .permissionLabels
+                            .entries
                             .elementAt(i);
 
                         return _permissionTile(
@@ -138,8 +130,7 @@ class CreateGroupPage extends GetView<CreateGroupController> {
                       },
                     ),
 
-                    if (i !=
-                        CreateGroupController.permissionLabels.length - 1)
+                    if (i != CreateGroupController.permissionLabels.length - 1)
                       const Divider(
                         height: 1,
                         indent: 18,
@@ -162,17 +153,14 @@ class CreateGroupPage extends GetView<CreateGroupController> {
                     : controller.submit,
                 icon: controller.isSubmitting.value
                     ? const SizedBox(
-                  height: 19,
-                  width: 19,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-                    : const Icon(
-                  Icons.group_add_outlined,
-                  size: 20,
-                ),
+                        height: 19,
+                        width: 19,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.group_add_outlined, size: 20),
                 label: Text(
                   controller.isSubmitting.value
                       ? 'Creating group...'
@@ -199,10 +187,7 @@ class CreateGroupPage extends GetView<CreateGroupController> {
             const Center(
               child: Text(
                 'You can manage group settings anytime.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: _muted,
-                ),
+                style: TextStyle(fontSize: 12, color: _muted),
               ),
             ),
           ],
@@ -227,11 +212,7 @@ class CreateGroupPage extends GetView<CreateGroupController> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(18),
             ),
-            child: const Icon(
-              Icons.groups_rounded,
-              color: _gold,
-              size: 30,
-            ),
+            child: const Icon(Icons.groups_rounded, color: _gold, size: 30),
           ),
           const SizedBox(width: 16),
           const Expanded(
@@ -249,11 +230,7 @@ class CreateGroupPage extends GetView<CreateGroupController> {
                 SizedBox(height: 5),
                 Text(
                   'Create a space to chat, share and stay connected.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.5,
-                    color: _muted,
-                  ),
+                  style: TextStyle(fontSize: 12, height: 1.5, color: _muted),
                 ),
               ],
             ),
@@ -312,29 +289,15 @@ class CreateGroupPage extends GetView<CreateGroupController> {
           controller: controller,
           maxLines: maxLines,
           textCapitalization: TextCapitalization.sentences,
-          style: const TextStyle(
-            fontSize: 14,
-            color: AppColors.ink,
-          ),
+          style: const TextStyle(fontSize: 14, color: AppColors.ink),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: const TextStyle(
-              color: Color(0xFFAAA59D),
-              fontSize: 13,
-            ),
+            hintStyle: const TextStyle(color: Color(0xFFAAA59D), fontSize: 13),
             prefixIcon: Padding(
-              padding: EdgeInsets.only(
-                bottom: maxLines > 1 ? 30 : 0,
-              ),
-              child: Icon(
-                icon,
-                size: 19,
-                color: _muted,
-              ),
+              padding: EdgeInsets.only(bottom: maxLines > 1 ? 30 : 0),
+              child: Icon(icon, size: 19, color: _muted),
             ),
-            prefixIconConstraints: const BoxConstraints(
-              minWidth: 46,
-            ),
+            prefixIconConstraints: const BoxConstraints(minWidth: 46),
             filled: true,
             fillColor: const Color(0xFFFAF9F7),
             contentPadding: const EdgeInsets.symmetric(
@@ -351,10 +314,7 @@ class CreateGroupPage extends GetView<CreateGroupController> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(13),
-              borderSide: const BorderSide(
-                color: _gold,
-                width: 1.4,
-              ),
+              borderSide: const BorderSide(color: _gold, width: 1.4),
             ),
           ),
         ),
@@ -368,10 +328,7 @@ class CreateGroupPage extends GetView<CreateGroupController> {
     required ValueChanged<bool> onChanged,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 5,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
       child: Row(
         children: [
           Expanded(

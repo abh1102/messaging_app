@@ -8,6 +8,7 @@ class LoginService {
   Future<Map<String, dynamic>> login({
     required String phone,
     required String password,
+    bool rememberMe = true,
   }) async {
     final response = await _api.post('users/login', {
       'Phone': ApiHttpClient.phoneValue(phone),
@@ -20,6 +21,7 @@ class LoginService {
         'accessToken',
         'AccessToken',
       ]),
+      persist: rememberMe,
     );
     return response;
   }

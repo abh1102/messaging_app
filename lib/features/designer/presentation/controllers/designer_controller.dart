@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../../../../app/routes/app_routes.dart';
 import '../../../auth/data/api_http_client.dart';
+import '../../../auth/data/session_service.dart';
 import '../../data/services/designer_forgot_password_service.dart';
 import '../../data/services/designer_login_service.dart';
 import '../../data/services/designer_logout_service.dart';
@@ -73,6 +74,7 @@ class DesignerController extends GetxController {
       email: emailController.text.trim(),
       password: passwordController.text,
     );
+    await _flushSession();
     selectedTab.value = 2;
     await _loadProfile();
   });
@@ -88,9 +90,16 @@ class DesignerController extends GetxController {
       dob: dobController.text.trim(),
       profilePic: profilePicController.text.trim(),
     );
+    await _flushSession();
     selectedTab.value = 2;
     await _loadProfile();
   });
+
+  Future<void> _flushSession() async {
+    if (Get.isRegistered<SessionService>()) {
+      await Get.find<SessionService>().flush();
+    }
+  }
 
   Future<void> recoverPassword() async {
     final email = await _prompt('Password recovery', 'Email address');
@@ -154,10 +163,25 @@ class DesignerController extends GetxController {
     _showMessage('Designer profile updated.');
   });
 
-  Future<void> logout() => _run(() async {
-    await _logoutService.call();
-    Get.offAllNamed(AppRoutes.login);
-  });
+  Future<void> logout() async {
+    if (isBusy.value) return;
+    isBusy.value = true;
+    try {
+      await _logoutService.call();
+    } on Object catch (error) {
+      _showMessage(
+        error is AuthApiException
+            ? error.message
+            : 'Something went wrong. Please try again.',
+      );
+    } finally {
+      if (Get.isRegistered<SessionService>()) {
+        await Get.find<SessionService>().flush();
+      }
+      isBusy.value = false;
+      Get.offAllNamed(AppRoutes.login);
+    }
+  }
 
   Future<void> _run(Future<void> Function() action) async {
     if (isBusy.value) return;

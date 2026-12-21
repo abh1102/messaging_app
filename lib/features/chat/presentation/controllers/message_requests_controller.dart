@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/storage/local_cache.dart';
 import '../../../auth/data/api_http_client.dart';
 import '../../data/services/accept_message_request_service.dart';
 import '../../data/services/decline_message_request_service.dart';
@@ -37,11 +38,29 @@ class MessageRequestsController extends GetxController {
   final declinedError = ''.obs;
   final busyId = ''.obs;
 
+  static const _receivedCacheKey = 'chat.requests.received';
+  static const _declinedCacheKey = 'chat.requests.declined';
+
   @override
   void onInit() {
     super.onInit();
-    loadReceived();
-    loadDeclined();
+    unawaited(_restoreThenLoad());
+  }
+
+  Future<void> _restoreThenLoad() async {
+    final cachedReceived = await LocalCache.readList(_receivedCacheKey);
+    if (cachedReceived != null &&
+        cachedReceived.isNotEmpty &&
+        received.isEmpty) {
+      received.assignAll(MessageRequest.listFrom({'items': cachedReceived}));
+    }
+    final cachedDeclined = await LocalCache.readList(_declinedCacheKey);
+    if (cachedDeclined != null &&
+        cachedDeclined.isNotEmpty &&
+        declined.isEmpty) {
+      declined.assignAll(MessageRequest.listFrom({'items': cachedDeclined}));
+    }
+    await Future.wait([loadReceived(), loadDeclined()]);
   }
 
   Future<void> loadReceived({bool silent = false}) async {
@@ -51,6 +70,12 @@ class MessageRequestsController extends GetxController {
     try {
       final response = await _getRequests.call();
       received.assignAll(MessageRequest.listFrom(response));
+      unawaited(
+        LocalCache.write(
+          _receivedCacheKey,
+          received.map((request) => request.raw).toList(),
+        ),
+      );
     } on Object catch (error) {
       receivedError.value = _message(error);
     } finally {
@@ -65,6 +90,12 @@ class MessageRequestsController extends GetxController {
     try {
       final response = await _getDeclined.call();
       declined.assignAll(MessageRequest.listFrom(response));
+      unawaited(
+        LocalCache.write(
+          _declinedCacheKey,
+          declined.map((request) => request.raw).toList(),
+        ),
+      );
     } on Object catch (error) {
       declinedError.value = _message(error);
     } finally {
@@ -78,6 +109,12 @@ class MessageRequestsController extends GetxController {
     try {
       await _acceptRequest.call(request.id);
       received.removeWhere((item) => item.id == request.id);
+      unawaited(
+        LocalCache.write(
+          _receivedCacheKey,
+          received.map((item) => item.raw).toList(),
+        ),
+      );
       _showMessage('Message request accepted.');
       unawaited(loadReceived(silent: true));
     } on Object catch (error) {
@@ -93,6 +130,12 @@ class MessageRequestsController extends GetxController {
     try {
       await _declineRequest.call(request.id);
       received.removeWhere((item) => item.id == request.id);
+      unawaited(
+        LocalCache.write(
+          _receivedCacheKey,
+          received.map((item) => item.raw).toList(),
+        ),
+      );
       _showMessage('Message request declined.');
       unawaited(loadReceived(silent: true));
       unawaited(loadDeclined(silent: true));

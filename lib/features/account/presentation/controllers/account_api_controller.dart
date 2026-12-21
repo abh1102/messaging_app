@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../app/routes/app_routes.dart';
+import '../../../../core/storage/local_cache.dart';
 import '../../../auth/data/api_http_client.dart';
+import '../../../auth/data/session_service.dart';
 import '../../data/services/block_user_service.dart';
 import '../../data/services/get_privacy_settings_service.dart';
 import '../../data/services/get_usage_stats_service.dart';
@@ -99,8 +102,31 @@ class AccountApiController extends GetxController {
   }
 }''';
 
-  Future<void> loadProfile() async => _run(() async {
-    final response = await _getProfile.call();
+  @override
+  void onInit() {
+    super.onInit();
+    unawaited(_restoreCache());
+  }
+
+  Future<void> _restoreCache() async {
+    final profile = await LocalCache.readMap('account.profile');
+    if (profile != null && profile.isNotEmpty) {
+      _applyProfile(profile);
+      profileLoaded.value = true;
+    }
+    final privacy = await LocalCache.readMap('account.privacy');
+    if (privacy != null && privacy.isNotEmpty) {
+      privacyJsonController.text = const JsonEncoder.withIndent(
+        '  ',
+      ).convert(_findNestedMap(privacy) ?? privacy);
+    }
+    final usage = await LocalCache.readMap('account.usage');
+    if (usage != null && usage.isNotEmpty) {
+      usageStats.value = const JsonEncoder.withIndent('  ').convert(usage);
+    }
+  }
+
+  void _applyProfile(Map<String, dynamic> response) {
     nameController.text = _stringValue(response, const ['Name', 'name']);
     aboutController.text = _stringValue(response, const ['About', 'about']);
     emailController.text = _stringValue(response, const ['Email', 'email']);
@@ -119,7 +145,13 @@ class AccountApiController extends GetxController {
       'ProfilePic',
       'profilePic',
     ]);
+  }
+
+  Future<void> loadProfile() async => _run(() async {
+    final response = await _getProfile.call();
+    _applyProfile(response);
     profileLoaded.value = true;
+    await LocalCache.write('account.profile', response);
   });
 
   Future<void> saveProfile() => _run(() async {
@@ -134,6 +166,26 @@ class AccountApiController extends GetxController {
       'AccountType': accountTypeController.text.trim(),
       'ProfilePic': profilePicController.text.trim(),
     });
+    final cached = await LocalCache.readMap('account.profile');
+    final id = _stringValue(cached ?? const {}, const [
+      '_id',
+      'id',
+      'userId',
+      'UserId',
+    ]);
+    await LocalCache.write('account.profile', {
+      if (id.isNotEmpty) '_id': id,
+      'Name': nameController.text.trim(),
+      'About': aboutController.text.trim(),
+      'Email': emailController.text.trim(),
+      'Username': usernameController.text.trim(),
+      'Phone': phoneController.text.trim(),
+      'Gender': genderController.text.trim(),
+      'DOB': dobController.text.trim(),
+      'AccountType': accountTypeController.text.trim(),
+      'ProfilePic': profilePicController.text.trim(),
+    });
+    profileLoaded.value = true;
     _showMessage('Profile updated.');
   });
 
@@ -142,6 +194,7 @@ class AccountApiController extends GetxController {
     privacyJsonController.text = const JsonEncoder.withIndent(
       '  ',
     ).convert(_findNestedMap(response) ?? response);
+    await LocalCache.write('account.privacy', response);
   });
 
   Future<void> savePrivacy() => _run(() async {
@@ -150,6 +203,7 @@ class AccountApiController extends GetxController {
       throw const AuthApiException('Privacy settings must be a JSON object.');
     }
     await _updatePrivacy.call(decoded);
+    await LocalCache.write('account.privacy', decoded);
     _showMessage('Privacy settings updated.');
   });
 
@@ -193,12 +247,24 @@ class AccountApiController extends GetxController {
   Future<void> loadUsageStats() => _run(() async {
     final response = await _getUsageStats.call();
     usageStats.value = const JsonEncoder.withIndent('  ').convert(response);
+    await LocalCache.write('account.usage', response);
   });
 
-  Future<void> logout() => _run(() async {
-    await _logout.call();
-    Get.offAllNamed(AppRoutes.login);
-  });
+  Future<void> logout() async {
+    if (isBusy.value) return;
+    isBusy.value = true;
+    try {
+      await _logout.call();
+    } on Object catch (error) {
+      _showMessage(_errorMessage(error));
+    } finally {
+      if (Get.isRegistered<SessionService>()) {
+        await Get.find<SessionService>().flush();
+      }
+      isBusy.value = false;
+      Get.offAllNamed(AppRoutes.login);
+    }
+  }
 
   Future<void> _run(Future<void> Function() action) async {
     if (isBusy.value) return;

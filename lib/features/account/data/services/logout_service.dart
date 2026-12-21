@@ -5,8 +5,10 @@ class LogoutService {
   final ApiHttpClient _api;
 
   Future<Map<String, dynamic>> call() async {
-    final response = await _api.post('users/logout', {});
-    _api.setAuthToken(null);
-    return response;
+    try {
+      return await _api.post('users/logout', {});
+    } finally {
+      _api.setAuthToken(null);
+    }
   }
 }

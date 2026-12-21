@@ -5,6 +5,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../domain/models/chat_models.dart';
 import '../controllers/chat_media_controller.dart';
 import '../widgets/chat_formatters.dart';
+import 'chat_attachment_preview_page.dart';
 
 class ChatMediaPage extends GetView<ChatMediaController> {
   const ChatMediaPage({super.key});
@@ -226,8 +227,42 @@ class _MediaCard extends StatelessWidget {
       'SenderName',
       'senderUsername',
     ]);
+    final fileName = ChatJson.directText(item, const [
+      'FileName',
+      'fileName',
+      'filename',
+      'name',
+      'Name',
+    ]);
+    final displayName = fileName.isNotEmpty
+        ? fileName
+        : (title.isNotEmpty ? title : _capitalize(type));
+    final fileSize = ChatJson.directText(item, const [
+      'FileSize',
+      'fileSize',
+      'size',
+      'Size',
+    ]);
+    final caption = ChatJson.directText(item, const [
+      'Content',
+      'content',
+      'caption',
+      'Caption',
+    ]);
+    final messageId = ChatJson.directText(item, const [
+      '_id',
+      'id',
+      'messageId',
+      'MessageId',
+    ]);
+    final previewType = _previewType(type, url, displayName);
+    final isMine = ChatJson.directBool(item, const [
+      'isMine',
+      'isSender',
+      'mine',
+    ]);
     final subtitle = [
-      _capitalize(type),
+      _capitalize(previewType),
       if (createdAt != null) formatChatTime(createdAt),
       if (sender.isNotEmpty) sender,
     ].join(' · ');
@@ -240,7 +275,18 @@ class _MediaCard extends StatelessWidget {
         border: Border.all(color: const Color(0xFFEDE7DD)),
       ),
       child: ListTile(
-        onTap: () => _showDetails(context, title, url),
+        onTap: () => openChatAttachmentPreview(
+          context,
+          type: previewType,
+          mediaUrl: url,
+          fileName: displayName,
+          fileSize: fileSize,
+          caption: caption,
+          senderName: sender,
+          createdAt: createdAt,
+          isMine: isMine,
+          messageId: messageId,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         leading: Container(
           width: 44,
@@ -250,13 +296,13 @@ class _MediaCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(
-            chatTypeIcon(type),
+            chatTypeIcon(previewType),
             color: const Color(0xFF8C672C),
             size: 21,
           ),
         ),
         title: Text(
-          title.isEmpty ? _capitalize(type) : title,
+          displayName,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
@@ -308,60 +354,27 @@ class _MediaCard extends StatelessWidget {
     return '';
   }
 
-  Future<void> _showDetails(
-    BuildContext context,
-    String title,
-    String url,
-  ) async {
-    final provider = chatImageProvider(url);
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: Colors.white,
-        title: Text(
-          title.isEmpty ? 'Details' : title,
-          style: const TextStyle(
-            color: AppColors.ink,
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (provider != null)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image(
-                    image: provider,
-                    height: 200,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                  ),
-                ),
-              if (url.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                SelectableText(
-                  url,
-                  style: const TextStyle(
-                    color: Color(0xFF526176),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
+  static String _previewType(String type, String url, String fileName) {
+    final normalized = type.trim().toLowerCase();
+    const known = {'image', 'video', 'audio', 'file'};
+    if (known.contains(normalized)) return normalized;
+    if (chatImageProvider(url) != null) return 'image';
+    final lowerUrl = url.toLowerCase();
+    if (lowerUrl.startsWith('data:video/') ||
+        RegExp(
+          r'\.(mp4|mov|webm|mkv|3gp)(\?|$)',
+          caseSensitive: false,
+        ).hasMatch(fileName)) {
+      return 'video';
+    }
+    if (lowerUrl.startsWith('data:audio/') ||
+        RegExp(
+          r'\.(mp3|wav|m4a|aac|ogg)(\?|$)',
+          caseSensitive: false,
+        ).hasMatch(fileName)) {
+      return 'audio';
+    }
+    return 'file';
   }
 }
 

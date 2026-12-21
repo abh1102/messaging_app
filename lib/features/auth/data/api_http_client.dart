@@ -21,8 +21,24 @@ class ApiHttpClient {
   final Uri _baseUri;
   String? _authToken;
 
-  void setAuthToken(String? token) {
-    _authToken = token;
+  /// Called whenever a login, signup or logout changes the in-memory token.
+  void Function(String? token, {bool persist})? onAuthTokenChanged;
+
+  /// Called when an authenticated request fails with HTTP 401.
+  void Function()? onUnauthorized;
+
+  String? get authToken => _authToken;
+
+  void setAuthToken(String? token, {bool persist = true}) {
+    final normalized = token?.trim();
+    _authToken = (normalized == null || normalized.isEmpty) ? null : normalized;
+    onAuthTokenChanged?.call(_authToken, persist: persist);
+  }
+
+  /// Restores a token read from persistent storage without rewriting it.
+  void restoreAuthToken(String? token) {
+    final normalized = token?.trim();
+    _authToken = (normalized == null || normalized.isEmpty) ? null : normalized;
   }
 
   Future<Map<String, dynamic>> get(
@@ -117,9 +133,12 @@ class ApiHttpClient {
       throw const AuthApiException('The server returned an invalid response.');
     }
 
+    if (response.statusCode == 401 && _authToken != null) {
+      onUnauthorized?.call();
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw AuthApiException(
-        _findString(decoded, const ['message', 'error']) ??
+        _findString(decoded, const ['message', 'Message', 'error', 'Error']) ??
             'Request failed (${response.statusCode}).',
       );
     }

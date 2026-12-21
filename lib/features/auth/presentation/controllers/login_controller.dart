@@ -7,6 +7,7 @@ import '../../data/services/forgot_password_service.dart';
 import '../../data/services/login_service.dart';
 import '../../data/services/reset_password_service.dart';
 import '../../data/services/verify_otp_service.dart';
+import '../../data/session_service.dart';
 
 class LoginController extends GetxController {
   LoginController({
@@ -40,7 +41,9 @@ class LoginController extends GetxController {
       await _loginService.login(
         phone: loginPhoneController.text.trim(),
         password: loginPasswordController.text,
+        rememberMe: rememberMe.value,
       );
+      await _flushSession();
       Get.offAllNamed(AppRoutes.home, arguments: const {'demoMode': false});
     });
   }
@@ -122,6 +125,12 @@ class LoginController extends GetxController {
     );
     textController.dispose();
     return value;
+  }
+
+  Future<void> _flushSession() async {
+    if (Get.isRegistered<SessionService>()) {
+      await Get.find<SessionService>().flush();
+    }
   }
 
   void _showMessage(String message) {

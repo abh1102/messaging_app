@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 
+import '../../../../core/storage/local_cache.dart';
 import '../../../auth/data/api_http_client.dart';
 import '../../data/services/get_starred_messages_service.dart';
 import '../../domain/models/chat_models.dart';
@@ -10,6 +13,8 @@ class StarredMessagesController extends GetxController {
 
   final GetStarredMessagesService _getStarred;
 
+  static const _cacheKey = 'chat.starred';
+
   final messages = <ChatMessage>[].obs;
   final isLoading = false.obs;
   final errorMessage = ''.obs;
@@ -17,7 +22,15 @@ class StarredMessagesController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    load();
+    unawaited(_restoreThenLoad());
+  }
+
+  Future<void> _restoreThenLoad() async {
+    final cached = await LocalCache.readList(_cacheKey);
+    if (cached != null && cached.isNotEmpty && messages.isEmpty) {
+      messages.assignAll(ChatMessage.listFrom({'items': cached}));
+    }
+    await load();
   }
 
   Future<void> load({bool silent = false}) async {
@@ -27,6 +40,12 @@ class StarredMessagesController extends GetxController {
     try {
       final response = await _getStarred.call();
       messages.assignAll(ChatMessage.listFrom(response));
+      unawaited(
+        LocalCache.write(
+          _cacheKey,
+          messages.map((message) => message.raw).toList(),
+        ),
+      );
     } on Object catch (error) {
       errorMessage.value = error is AuthApiException
           ? error.message

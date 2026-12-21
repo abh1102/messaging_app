@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/storage/local_cache.dart';
 import '../../../auth/data/api_http_client.dart';
 import '../../data/services/archive_conversation_service.dart';
 import '../../data/services/conversation_lock_service.dart';
@@ -34,11 +37,37 @@ class ChatsController extends GetxController {
   final isActionBusy = false.obs;
   final errorMessage = ''.obs;
 
+  static const _cacheKey = 'chat.conversations';
+
   @override
   void onInit() {
     super.onInit();
-    loadConversations();
+    unawaited(_restoreThenLoad());
   }
+
+  Future<void> _restoreThenLoad() async {
+    await _restoreCache();
+    await loadConversations();
+  }
+
+  Future<void> _restoreCache() async {
+    final cached = await LocalCache.readList(_cacheKey);
+    if (cached == null || cached.isEmpty || conversations.isNotEmpty) return;
+    conversations.assignAll(ChatConversation.listFrom({'items': cached}));
+  }
+
+  Future<void> _persistCache() => LocalCache.write(
+    _cacheKey,
+    conversations.map((conversation) {
+      return {
+        ...conversation.raw,
+        '_id': conversation.id,
+        'isArchived': conversation.isArchived,
+        'isLocked': conversation.isLocked,
+        'unreadCount': conversation.unreadCount,
+      };
+    }).toList(),
+  );
 
   Future<void> loadConversations({bool silent = false}) async {
     if (isRefreshing.value || isLoading.value) return;
@@ -51,6 +80,7 @@ class ChatsController extends GetxController {
     try {
       final response = await _getConversations.call();
       conversations.assignAll(ChatConversation.listFrom(response));
+      unawaited(_persistCache());
     } on Object catch (error) {
       errorMessage.value = _message(error);
     } finally {
@@ -76,7 +106,14 @@ class ChatsController extends GetxController {
       if (normalized.isEmpty) return true;
       return conversation.title.toLowerCase().contains(normalized) ||
           conversation.subtitle.toLowerCase().contains(normalized);
-    }).toList();
+    }).toList()..sort((a, b) {
+      final first = a.lastActivityAt;
+      final second = b.lastActivityAt;
+      if (first == null && second == null) return 0;
+      if (first == null) return 1;
+      if (second == null) return -1;
+      return second.compareTo(first);
+    });
   }
 
   Future<void> markRead(ChatConversation conversation) => _run(() async {
@@ -95,6 +132,7 @@ class ChatsController extends GetxController {
         raw: current.raw,
       );
     });
+    unawaited(_persistCache());
     _showMessage('Marked as read.');
   });
 

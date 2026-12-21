@@ -12,6 +12,7 @@ class ChatMessageBubble extends StatelessWidget {
     this.busy = false,
     this.onVote,
     this.onLongPress,
+    this.onOpenMedia,
     super.key,
   });
 
@@ -21,6 +22,7 @@ class ChatMessageBubble extends StatelessWidget {
   final bool busy;
   final ValueChanged<int>? onVote;
   final VoidCallback? onLongPress;
+  final VoidCallback? onOpenMedia;
 
   @override
   Widget build(BuildContext context) {
@@ -120,20 +122,29 @@ class ChatMessageBubble extends StatelessWidget {
   Widget _content(BuildContext context) {
     switch (message.type) {
       case 'image':
-        return _imageContent();
+        return _tappableAttachment(_imageContent());
       case 'video':
       case 'audio':
       case 'file':
-        return _fileContent();
+        return _tappableAttachment(_fileContent());
       case 'poll':
-        return _pollContent();
+        return _pollContent(context);
       case 'contact':
         return _contactContent();
       case 'event':
-        return _eventContent();
+        return _eventContent(context);
       default:
         return _textContent();
     }
+  }
+
+  Widget _tappableAttachment(Widget child) {
+    if (onOpenMedia == null) return child;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onOpenMedia,
+      child: child,
+    );
   }
 
   Widget _textContent() => Text(
@@ -166,9 +177,7 @@ class ChatMessageBubble extends StatelessWidget {
           _attachmentRow(
             Icons.image_outlined,
             message.fileName.isEmpty ? 'Image' : message.fileName,
-            message.mediaUrl.isNotEmpty
-                ? 'Tap and hold to view'
-                : 'No image URL',
+            message.mediaUrl.isNotEmpty ? 'Tap to preview' : 'No image URL',
           ),
         if (message.content.isNotEmpty) ...[
           const SizedBox(height: 6),
@@ -246,46 +255,117 @@ class ChatMessageBubble extends StatelessWidget {
     );
   }
 
-  Widget _pollContent() {
+  Widget _pollContent(BuildContext context) {
     final poll = message.poll;
     if (poll == null) return _textContent();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
+    final total = poll.totalVotes;
+    final cardWidth = MediaQuery.sizeOf(context).width * 0.62;
+    return SizedBox(
+      width: cardWidth,
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFBF4),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFD9C6A8), width: 1.2),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.poll_outlined, size: 18, color: Color(0xFF8C672C)),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                poll.question.isEmpty ? 'Poll' : poll.question,
-                style: const TextStyle(
-                  color: AppColors.ink,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF8C672C),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: const Icon(
+                    Icons.poll_outlined,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'POLL',
+                        style: TextStyle(
+                          color: Color(0xFF8C672C),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      Text(
+                        poll.question.isEmpty ? 'Poll' : poll.question,
+                        style: const TextStyle(
+                          color: AppColors.ink,
+                          fontSize: 14,
+                          height: 1.25,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (poll.multipleAnswers)
+              const Padding(
+                padding: EdgeInsets.only(top: 4, left: 38),
+                child: Text(
+                  'Select one or more',
+                  style: TextStyle(
+                    color: Color(0xFF6B5B45),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
+            const SizedBox(height: 2),
+            for (var index = 0; index < poll.options.length; index++)
+              _pollOption(index, poll),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const Icon(
+                  Icons.how_to_vote_outlined,
+                  size: 13,
+                  color: Color(0xFF8C672C),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '$total vote${total == 1 ? '' : 's'}',
+                  style: const TextStyle(
+                    color: Color(0xFF5B4A33),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (onVote != null && !busy) ...[
+                  const Spacer(),
+                  const Text(
+                    'Tap to vote',
+                    style: TextStyle(
+                      color: Color(0xFF8C672C),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ],
         ),
-        if (poll.multipleAnswers)
-          const Padding(
-            padding: EdgeInsets.only(top: 2),
-            child: Text(
-              'Select one or more',
-              style: TextStyle(color: Color(0xFF7B8794), fontSize: 11),
-            ),
-          ),
-        for (var index = 0; index < poll.options.length; index++)
-          _pollOption(index, poll),
-        const SizedBox(height: 5),
-        Text(
-          '${poll.totalVotes} vote${poll.totalVotes == 1 ? '' : 's'}',
-          style: const TextStyle(color: Color(0xFF7B8794), fontSize: 11),
-        ),
-      ],
+      ),
     );
   }
 
@@ -293,21 +373,25 @@ class ChatMessageBubble extends StatelessWidget {
     final votes = poll.votesFor(index);
     final total = poll.totalVotes;
     final fraction = total == 0 ? 0.0 : votes / total;
+    final percent = (fraction * 100).round();
     final selected = poll.hasVoted(index);
+    final interactive = onVote != null && !busy;
     return Padding(
-      padding: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.only(top: 7),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: onVote == null || busy ? null : () => onVote!(index),
-          borderRadius: BorderRadius.circular(10),
+          onTap: interactive ? () => onVote!(index) : null,
+          borderRadius: BorderRadius.circular(11),
           child: Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(11),
               border: Border.all(
                 color: selected
-                    ? const Color(0xFFB9925E)
-                    : const Color(0xFFE2DDD5),
+                    ? const Color(0xFF8C672C)
+                    : const Color(0xFFCDB593),
+                width: selected ? 2 : 1,
               ),
             ),
             clipBehavior: Clip.antiAlias,
@@ -317,39 +401,56 @@ class ChatMessageBubble extends StatelessWidget {
                   child: FractionallySizedBox(
                     alignment: Alignment.centerLeft,
                     widthFactor: fraction.clamp(0.0, 1.0),
-                    child: const ColoredBox(color: Color(0x33E9C89F)),
+                    child: ColoredBox(
+                      color: selected
+                          ? const Color(0xFFFFD9A3)
+                          : const Color(0xFFFFE9CC),
+                    ),
                   ),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
-                    vertical: 8,
+                    vertical: 10,
                   ),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: Text(
-                          poll.options[index],
-                          style: const TextStyle(
-                            color: AppColors.ink,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
                       if (selected)
                         const Padding(
                           padding: EdgeInsets.only(right: 5),
                           child: Icon(
                             Icons.check_circle,
-                            size: 15,
+                            size: 16,
                             color: Color(0xFF8C672C),
                           ),
                         ),
+                      Expanded(
+                        child: Text(
+                          poll.options[index],
+                          style: TextStyle(
+                            color: AppColors.ink,
+                            fontSize: 13,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
                       Text(
-                        '$votes',
+                        '$percent%',
                         style: const TextStyle(
-                          color: Color(0xFF526176),
+                          color: Color(0xFF4E3A1F),
                           fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '($votes)',
+                        style: const TextStyle(
+                          color: Color(0xFF6B5B45),
+                          fontSize: 11,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -440,7 +541,7 @@ class ChatMessageBubble extends StatelessWidget {
     );
   }
 
-  Widget _eventContent() {
+  Widget _eventContent(BuildContext context) {
     final title = ChatJson.directText(message.raw, const [
       'EventTitle',
       'eventTitle',
@@ -462,47 +563,162 @@ class ChatMessageBubble extends StatelessWidget {
     if (title.isEmpty && date.isEmpty && time.isEmpty) {
       return _textContent();
     }
+    final parsedDate = _parseEventDate(date);
     final schedule = [
       if (date.isNotEmpty) date,
       if (time.isNotEmpty) time,
     ].join(' · ');
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF6F2EC),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.event_outlined, size: 24, color: Color(0xFF8C672C)),
-          const SizedBox(width: 10),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title.isEmpty ? 'Event' : title,
-                  style: const TextStyle(
-                    color: AppColors.ink,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (schedule.isNotEmpty)
-                  Text(
-                    schedule,
-                    style: const TextStyle(
-                      color: Color(0xFF7B8794),
-                      fontSize: 12,
+    final cardWidth = MediaQuery.sizeOf(context).width * 0.62;
+    return SizedBox(
+      width: cardWidth,
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFBF4),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFD9C6A8), width: 1.2),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 48,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: const Color(0xFFD9C6A8)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    color: const Color(0xFF8C672C),
+                    alignment: Alignment.center,
+                    child: Text(
+                      parsedDate == null
+                          ? 'EVENT'
+                          : _monthShort(parsedDate.month),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                      ),
                     ),
                   ),
-              ],
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: parsedDate != null
+                        ? Text(
+                            '${parsedDate.day}',
+                            style: const TextStyle(
+                              color: AppColors.ink,
+                              fontSize: 20,
+                              height: 1,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.event_outlined,
+                            size: 22,
+                            color: Color(0xFF8C672C),
+                          ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'EVENT',
+                    style: TextStyle(
+                      color: Color(0xFF8C672C),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    title.isEmpty ? 'Event' : title,
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 14,
+                      height: 1.25,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (schedule.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(top: 1),
+                          child: Icon(
+                            Icons.calendar_month_outlined,
+                            size: 13,
+                            color: Color(0xFF8C672C),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            schedule,
+                            style: const TextStyle(
+                              color: Color(0xFF5B4A33),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
+
+DateTime? _parseEventDate(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) return null;
+  final parsed = DateTime.tryParse(trimmed);
+  if (parsed != null) return parsed;
+  final match = RegExp(
+    r'^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$',
+  ).firstMatch(trimmed);
+  if (match == null) return null;
+  final day = int.tryParse(match.group(1)!);
+  final month = int.tryParse(match.group(2)!);
+  final year = int.tryParse(match.group(3)!);
+  if (day == null || month == null || year == null) return null;
+  return DateTime(year, month, day);
+}
+
+String _monthShort(int month) => const [
+  'JAN',
+  'FEB',
+  'MAR',
+  'APR',
+  'MAY',
+  'JUN',
+  'JUL',
+  'AUG',
+  'SEP',
+  'OCT',
+  'NOV',
+  'DEC',
+][(month - 1).clamp(0, 11)];

@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../controllers/starred_messages_controller.dart';
 import '../widgets/chat_message_bubble.dart';
+import 'chat_attachment_preview_page.dart';
 
 class StarredMessagesPage extends GetView<StarredMessagesController> {
   const StarredMessagesPage({super.key});
@@ -63,6 +64,11 @@ class StarredMessagesPage extends GetView<StarredMessagesController> {
               message: messages[index],
               isMine: false,
               isGroup: messages[index].senderName.isNotEmpty,
+              onOpenMedia: () => openChatMessagePreview(
+                context,
+                messages[index],
+                senderName: messages[index].senderName,
+              ),
             ),
           ),
         );

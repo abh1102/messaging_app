@@ -5,6 +5,7 @@ import '../../../../app/routes/app_routes.dart';
 import '../../data/api_http_client.dart';
 import '../../data/services/signup_service.dart';
 import '../../data/services/username_availability_service.dart';
+import '../../data/session_service.dart';
 
 class SignupController extends GetxController {
   SignupController({
@@ -53,6 +54,9 @@ class SignupController extends GetxController {
             '${dob.day.toString().padLeft(2, '0')}/'
             '${dob.month.toString().padLeft(2, '0')}/${dob.year}',
       );
+      if (Get.isRegistered<SessionService>()) {
+        await Get.find<SessionService>().flush();
+      }
       Get.offAllNamed(AppRoutes.home, arguments: const {'demoMode': false});
     });
   }

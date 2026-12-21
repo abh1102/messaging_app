@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import '../../core/storage/session_store.dart';
 import '../../features/account/data/services/block_user_service.dart';
 import '../../features/account/data/services/get_privacy_settings_service.dart';
 import '../../features/account/data/services/get_usage_stats_service.dart';
@@ -10,6 +11,7 @@ import '../../features/account/data/services/unblock_user_service.dart';
 import '../../features/account/data/services/update_privacy_settings_service.dart';
 import '../../features/account/data/services/update_user_profile_service.dart';
 import '../../features/auth/data/api_http_client.dart';
+import '../../features/auth/data/session_service.dart';
 import '../../features/auth/data/services/forgot_password_service.dart';
 import '../../features/auth/data/services/login_service.dart';
 import '../../features/auth/data/services/reset_password_service.dart';
@@ -53,20 +55,24 @@ import '../../features/designer/data/services/update_designer_profile_service.da
 import '../../features/designer/presentation/controllers/designer_controller.dart';
 
 class AuthBinding extends Bindings {
-  AuthBinding({this.apiClient});
+  AuthBinding({this.apiClient, this.sessionStore});
 
   final ApiHttpClient? apiClient;
+  final SessionStore? sessionStore;
 
   @override
   void dependencies() {
-    // Keep the API client alive across route changes: GetX's route-scoped
-    // smart management deletes lazily-registered singletons when a route is
-    // disposed (e.g. login -> home), which would drop the auth token.
-    if (apiClient == null) {
-      Get.put<ApiHttpClient>(ApiHttpClient(), permanent: true);
-    } else {
-      Get.put<ApiHttpClient>(apiClient!, permanent: true);
-    }
+    // Keep the API client and session alive across route changes: GetX's
+    // route-scoped smart management deletes lazily-registered singletons when
+    // a route is disposed (e.g. login -> home), which would drop the token.
+    final api = apiClient ?? ApiHttpClient();
+    final store = sessionStore ?? SharedPreferencesSessionStore();
+    Get.put<ApiHttpClient>(api, permanent: true);
+    Get.put<SessionStore>(store, permanent: true);
+    Get.put<SessionService>(
+      SessionService(store: store, api: api),
+      permanent: true,
+    );
 
     Get.lazyPut<LoginService>(() => LoginService(Get.find()), fenix: true);
     Get.lazyPut<SignupService>(() => SignupService(Get.find()), fenix: true);

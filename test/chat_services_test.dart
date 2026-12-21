@@ -224,4 +224,31 @@ void main() {
     expect(requests.single.username, 'ravi');
     expect(requests.single.preview, 'Hi there');
   });
+
+  test('messages are ordered oldest-first for display', () {
+    final apiOrdered = [
+      {
+        '_id': 'newest',
+        'Content': 'Third',
+        'CreatedAt': '2026-12-21T18:07:03.310Z',
+      },
+      {
+        '_id': 'middle',
+        'Content': 'Second',
+        'CreatedAt': '2026-12-21T17:07:03.310Z',
+      },
+      {
+        '_id': 'oldest',
+        'Content': 'First',
+        'CreatedAt': '2026-12-21T16:07:03.310Z',
+      },
+    ].map(ChatMessage.fromJson).toList();
+
+    final ordered = ChatMessage.chronological(apiOrdered);
+    expect(ordered.map((message) => message.id), [
+      'oldest',
+      'middle',
+      'newest',
+    ]);
+  });
 }

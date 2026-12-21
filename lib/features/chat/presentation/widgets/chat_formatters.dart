@@ -57,22 +57,38 @@ String formatMessageTime(DateTime? date) {
 String _two(int value) => value.toString().padLeft(2, '0');
 
 /// Builds an image provider from a base64 data URI or an http(s) URL.
+
 ImageProvider<Object>? chatImageProvider(String source) {
   final trimmed = source.trim();
+
   if (trimmed.isEmpty) return null;
+
+  // Base64 image
   if (trimmed.startsWith('data:image')) {
     final comma = trimmed.indexOf(',');
     if (comma < 0) return null;
+
     try {
-      return MemoryImage(base64Decode(trimmed.substring(comma + 1)));
+      return MemoryImage(
+        base64Decode(trimmed.substring(comma + 1)),
+      );
     } on FormatException {
       return null;
     }
   }
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return NetworkImage(trimmed);
+
+  // Resolve relative paths using the backend domain
+  final Uri uri;
+
+  if (trimmed.startsWith('http://') ||
+      trimmed.startsWith('https://')) {
+    uri = Uri.parse(trimmed);
+  } else {
+    uri = Uri.parse('https://api.saanbit.com')
+        .resolve(trimmed);
   }
-  return null;
+
+  return NetworkImage(uri.toString());
 }
 
 IconData chatTypeIcon(String type) {

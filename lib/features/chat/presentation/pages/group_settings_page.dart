@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../controllers/group_settings_controller.dart';
+import '../widgets/chat_dialog_style.dart';
 
 class GroupSettingsPage extends GetView<GroupSettingsController> {
   const GroupSettingsPage({super.key});
@@ -194,30 +195,33 @@ class GroupSettingsPage extends GetView<GroupSettingsController> {
   Future<void> _confirmLeave(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: Colors.white,
-        title: const Text(
-          'Leave group',
-          style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700),
-        ),
-        content: const Text(
-          'You will stop receiving messages from this group.',
-          style: TextStyle(color: Color(0xFF526176)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+      builder: (dialogContext) => chatDialogThemeChild(
+        dialogContext,
+        AlertDialog(
+          backgroundColor: Colors.white,
+          title: const Text(
+            'Leave group',
+            style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFB3261E),
-              foregroundColor: Colors.white,
+          content: const Text(
+            'You will stop receiving messages from this group.',
+            style: TextStyle(color: Color(0xFF526176)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
             ),
-            child: const Text('Leave'),
-          ),
-        ],
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFB3261E),
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Leave'),
+            ),
+          ],
+        ),
       ),
     );
     if (confirmed == true) await controller.leaveGroup();

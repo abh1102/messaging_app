@@ -630,6 +630,26 @@ class ChatMessage {
     PollInfo? poll,
     String? status,
   }) {
+    final updatedRaw = Map<String, dynamic>.from(raw);
+    if (content != null) {
+      updatedRaw['Content'] = content;
+      updatedRaw['content'] = content;
+    }
+    if (isEdited != null) {
+      updatedRaw['IsEdited'] = isEdited;
+      updatedRaw['isEdited'] = isEdited;
+    }
+    if (status != null) {
+      updatedRaw['Status'] = status;
+      updatedRaw['status'] = status;
+    }
+    if (poll != null) {
+      updatedRaw['PollQuestion'] = poll.question;
+      updatedRaw['PollOptions'] = poll.options;
+      updatedRaw['PollVotes'] = poll.votes;
+      updatedRaw['PollMultipleAnswers'] = poll.multipleAnswers;
+      updatedRaw['votedOptions'] = poll.votedOptions;
+    }
     return ChatMessage(
       id: id,
       senderId: senderId,
@@ -643,11 +663,33 @@ class ChatMessage {
       isEdited: isEdited ?? this.isEdited,
       status: status ?? this.status,
       poll: poll ?? this.poll,
-      raw: raw,
+      raw: updatedRaw,
     );
   }
 
   bool get hasPoll => poll != null || type == 'poll';
+
+  /// Orders messages oldest-first for display (WhatsApp style).
+  ///
+  /// The API returns messages newest-first. Messages without a timestamp keep
+  /// their relative order by falling back to the reverse of the API order.
+  static List<ChatMessage> chronological(List<ChatMessage> apiOrdered) {
+    final indexed = apiOrdered.indexed.toList();
+    indexed.sort((a, b) {
+      final firstDate = a.$2.createdAt;
+      final secondDate = b.$2.createdAt;
+      if (firstDate != null && secondDate != null) {
+        final byDate = firstDate.compareTo(secondDate);
+        if (byDate != 0) return byDate;
+      } else if (firstDate != secondDate) {
+        // Undated messages are treated as oldest so they stay at the top.
+        return firstDate == null ? -1 : 1;
+      }
+      // API order is newest-first, so a later index is older and comes first.
+      return b.$1.compareTo(a.$1);
+    });
+    return [for (final entry in indexed) entry.$2];
+  }
 
   static List<ChatMessage> listFrom(Map<String, dynamic> response) {
     return ChatJson.list(response, const [
@@ -660,12 +702,23 @@ class ChatMessage {
 
   /// Reads a single message from a create/send response, if present.
   static ChatMessage? singleFrom(Map<String, dynamic> response) {
+    var source = response;
     final nested = ChatJson.object(response, const [
       'message',
       'Message',
       'createdMessage',
     ]);
-    final source = nested.isNotEmpty ? nested : response;
+    if (nested.isNotEmpty) {
+      source = nested;
+    } else {
+      final data = ChatJson.object(response, const [
+        'data',
+        'Data',
+        'result',
+        'Result',
+      ]);
+      if (data.isNotEmpty) source = data;
+    }
     final id = ChatJson.directText(source, const [
       '_id',
       'id',

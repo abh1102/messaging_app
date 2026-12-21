@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../app/routes/app_routes.dart';
+import '../../../../core/storage/local_cache.dart';
 import '../../../account/data/services/get_user_profile_service.dart';
 import '../../../auth/data/api_http_client.dart';
 import '../../data/services/archive_conversation_service.dart';
@@ -16,6 +17,7 @@ import '../../data/services/mark_conversation_read_service.dart';
 import '../../data/services/mark_messages_opened_service.dart';
 import '../../data/services/send_message_service.dart';
 import '../../data/services/vote_poll_service.dart';
+import '../../domain/models/chat_attachment.dart';
 import '../../domain/models/chat_models.dart';
 import 'chats_controller.dart';
 
@@ -68,6 +70,8 @@ class ChatDetailController extends GetxController {
   final isLoadingMore = false.obs;
   final isSending = false.obs;
   final isActionBusy = false.obs;
+  final isPickingAttachment = false.obs;
+  final pendingAttachment = Rxn<ChatAttachmentDraft>();
   final hasMore = true.obs;
   final errorMessage = ''.obs;
   final composer = TextEditingController();
@@ -89,40 +93,73 @@ class ChatDetailController extends GetxController {
     loadMessages();
   }
 
+  String _messagesCacheKey(String conversationId) =>
+      'chat.messages.$conversationId';
+
   Future<void> _loadCurrentUser() async {
+    final cached = await LocalCache.readMap('account.profile');
+    final cachedId = _extractUserId(cached);
+    if (cachedId.isNotEmpty) {
+      currentUserId.value = cachedId;
+      return;
+    }
     try {
       final profile = await _getProfile.call();
-      final user = ChatJson.object(profile, const ['user', 'User']);
-      final data = ChatJson.object(profile, const [
-        'data',
-        'Data',
-        'result',
-        'Result',
-      ]);
-      final source = user.isNotEmpty
-          ? user
-          : (data.isNotEmpty ? data : profile);
-      var id = ChatJson.directText(source, const [
-        '_id',
-        'id',
-        'userId',
-        'UserId',
-      ]);
-      if (id.isEmpty) {
-        id = ChatJson.text(source, const ['_id', 'id', 'userId', 'UserId']);
+      currentUserId.value = _extractUserId(profile);
+      if (currentUserId.value.isNotEmpty) {
+        unawaited(LocalCache.write('account.profile', profile));
       }
-      currentUserId.value = id;
     } on Object {
       // Sender highlighting is best-effort.
     }
+  }
+
+  String _extractUserId(Map<String, dynamic>? profile) {
+    if (profile == null) return '';
+    final user = ChatJson.object(profile, const ['user', 'User']);
+    final data = ChatJson.object(profile, const [
+      'data',
+      'Data',
+      'result',
+      'Result',
+    ]);
+    final source = user.isNotEmpty ? user : (data.isNotEmpty ? data : profile);
+    var id = ChatJson.directText(source, const [
+      '_id',
+      'id',
+      'userId',
+      'UserId',
+    ]);
+    if (id.isEmpty) {
+      id = ChatJson.text(source, const ['_id', 'id', 'userId', 'UserId']);
+    }
+    return id;
   }
 
   Future<void> loadMessages({bool reset = true}) async {
     if (reset) {
       page = 1;
       hasMore.value = true;
+      await _restoreCachedMessages();
     }
     await _fetchMessages(targetPage: page, replace: true);
+  }
+
+  Future<void> _restoreCachedMessages() async {
+    final id = conversationId.value;
+    if (id.isEmpty || messages.isNotEmpty) return;
+    final cached = await LocalCache.readList(_messagesCacheKey(id));
+    if (cached == null || cached.isEmpty) return;
+    messages.assignAll(ChatMessage.listFrom({'items': cached}));
+  }
+
+  Future<void> _persistMessages() async {
+    final id = conversationId.value;
+    if (id.isEmpty) return;
+    await LocalCache.write(
+      _messagesCacheKey(id),
+      messages.map((message) => message.raw).toList(),
+    );
   }
 
   Future<void> loadMoreMessages() async {
@@ -155,13 +192,23 @@ class ChatDetailController extends GetxController {
         page: targetPage,
         limit: limit,
       );
-      final fetched = ChatMessage.listFrom(response);
+      final fetched = ChatMessage.chronological(ChatMessage.listFrom(response));
       if (replace) {
         messages.assignAll(fetched);
       } else {
-        messages.insertAll(0, fetched);
+        // Older pages arrive newest-first; keep them before existing messages
+        // and skip any overlap with already-loaded messages.
+        final existingIds = messages
+            .map((message) => message.id)
+            .where((id) => id.isNotEmpty)
+            .toSet();
+        final older = fetched.where(
+          (message) => message.id.isEmpty || !existingIds.contains(message.id),
+        );
+        messages.insertAll(0, older);
       }
       hasMore.value = fetched.length >= limit;
+      unawaited(_persistMessages());
       unawaited(_acknowledgeMessages());
       return true;
     } on Object catch (error) {
@@ -216,6 +263,7 @@ class ChatDetailController extends GetxController {
       final created = ChatMessage.singleFrom(response);
       if (created != null) {
         messages.add(created);
+        unawaited(_persistMessages());
       } else {
         await _fetchMessages(targetPage: 1, replace: true);
         page = 1;
@@ -230,6 +278,10 @@ class ChatDetailController extends GetxController {
   }
 
   Future<void> sendText() async {
+    if (pendingAttachment.value != null) {
+      await sendPendingAttachment();
+      return;
+    }
     final content = composer.text.trim();
     if (content.isEmpty) return;
     final sent = await sendMessage({
@@ -238,6 +290,33 @@ class ChatDetailController extends GetxController {
       'Category': 'basic',
     });
     if (sent) composer.clear();
+  }
+
+  void setPendingAttachment(ChatAttachmentDraft attachment) {
+    pendingAttachment.value = attachment;
+  }
+
+  void clearPendingAttachment() {
+    pendingAttachment.value = null;
+  }
+
+  /// Sends the file staged in the composer, using the composer text as its
+  /// optional caption. The draft stays staged if sending fails so it can be
+  /// retried.
+  Future<void> sendPendingAttachment() async {
+    final attachment = pendingAttachment.value;
+    if (attachment == null) return;
+    final sent = await _send(
+      messageType: attachment.type,
+      mediaUrl: attachment.mediaUrl,
+      content: composer.text,
+      fileName: attachment.fileName,
+      fileSize: attachment.fileSize,
+    );
+    if (sent) {
+      pendingAttachment.value = null;
+      composer.clear();
+    }
   }
 
   Future<bool> sendMedia({
@@ -251,6 +330,22 @@ class ChatDetailController extends GetxController {
       _showMessage('Media URL or data URI is required.');
       return Future.value(false);
     }
+    return _send(
+      messageType: messageType,
+      mediaUrl: mediaUrl,
+      content: content,
+      fileName: fileName,
+      fileSize: fileSize,
+    );
+  }
+
+  Future<bool> _send({
+    required String messageType,
+    required String mediaUrl,
+    required String content,
+    required String fileName,
+    required String fileSize,
+  }) {
     return sendMessage({
       'MessageType': messageType,
       'Content': content.trim(),
@@ -333,6 +428,7 @@ class ChatDetailController extends GetxController {
           content: trimmed,
           isEdited: true,
         );
+        unawaited(_persistMessages());
       }
       _showMessage('Message updated.');
       return true;
@@ -376,6 +472,7 @@ class ChatDetailController extends GetxController {
       final index = messages.indexWhere((message) => message.id == messageId);
       if (index >= 0) {
         messages[index] = messages[index].copyWith(poll: poll);
+        unawaited(_persistMessages());
       }
     } on Object {
       // The vote itself succeeded; refreshed counts are best-effort.

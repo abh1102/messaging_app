@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import 'chat_dialog_style.dart';
 
 Future<String?> showPasswordDialog(
   BuildContext context, {
@@ -38,39 +39,42 @@ class _PasswordDialogState extends State<PasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: Colors.white,
-      title: Text(
-        widget.title,
-        style: const TextStyle(
-          color: AppColors.ink,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
+    return chatDialogThemeChild(
+      context,
+      AlertDialog(
+        backgroundColor: Colors.white,
+        title: Text(
+          widget.title,
+          style: const TextStyle(
+            color: AppColors.ink,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
         ),
+        content: TextField(
+          controller: _controller,
+          obscureText: true,
+          autofocus: true,
+          style: const TextStyle(color: AppColors.ink),
+          decoration: const InputDecoration(
+            labelText: 'Password',
+            border: OutlineInputBorder(),
+            filled: true,
+            fillColor: Color(0xFFF9F8F6),
+          ),
+          onSubmitted: (value) => Navigator.of(context).pop(value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(_controller.text),
+            child: Text(widget.confirmLabel),
+          ),
+        ],
       ),
-      content: TextField(
-        controller: _controller,
-        obscureText: true,
-        autofocus: true,
-        style: const TextStyle(color: AppColors.ink),
-        decoration: const InputDecoration(
-          labelText: 'Password',
-          border: OutlineInputBorder(),
-          filled: true,
-          fillColor: Color(0xFFF9F8F6),
-        ),
-        onSubmitted: (value) => Navigator.of(context).pop(value),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_controller.text),
-          child: Text(widget.confirmLabel),
-        ),
-      ],
     );
   }
 }

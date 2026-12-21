@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 
+import '../../../../core/storage/local_cache.dart';
 import '../../../auth/data/api_http_client.dart';
 import '../../data/services/get_chat_media_service.dart';
 import '../../domain/models/chat_models.dart';
@@ -29,7 +32,19 @@ class ChatMediaController extends GetxController {
     if (args is Map) {
       conversationId.value = (args['conversationId'] ?? '').toString();
     }
-    load();
+    unawaited(_restoreThenLoad());
+  }
+
+  String get _cacheKey =>
+      'chat.media.${conversationId.value}.${type.value}.'
+      '${sentBy.value}.${sortBy.value}';
+
+  Future<void> _restoreThenLoad() async {
+    final cached = await LocalCache.readList(_cacheKey);
+    if (cached != null && cached.isNotEmpty && items.isEmpty) {
+      items.assignAll(cached.whereType<Map>().map(Map<String, dynamic>.from));
+    }
+    await load();
   }
 
   Future<void> load({bool silent = false}) async {
@@ -61,6 +76,7 @@ class ChatMediaController extends GetxController {
           'Links',
         ]),
       );
+      unawaited(LocalCache.write(_cacheKey, items.toList()));
     } on Object catch (error) {
       errorMessage.value = error is AuthApiException
           ? error.message
