@@ -88,10 +88,10 @@ void main() {
 
   testWidgets('successful login navigates to the home screen', (tester) async {
     Get.reset();
-    var requestCount = 0;
+    final requests = <http.Request>[];
     final api = ApiHttpClient(
       client: MockClient((request) async {
-        requestCount++;
+        requests.add(request);
         return http.Response(jsonEncode({'token': 'test-token'}), 200);
       }),
     );
@@ -102,7 +102,14 @@ void main() {
     await tester.tap(find.text('Login'));
     await tester.pumpAndSettle();
 
-    expect(requestCount, 1);
+    // Login request plus the chat conversations fetched on the home screen.
+    expect(requests, hasLength(2));
+    // The token set at login must survive the login-route disposal.
+    expect(
+      requests.last.headers['authorization'] ??
+          requests.last.headers['Authorization'],
+      'Bearer test-token',
+    );
     expect(find.text('Chats'), findsNWidgets(2));
   });
 

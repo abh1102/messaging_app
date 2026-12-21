@@ -8,7 +8,13 @@ class HomeController extends GetxController {
   final searchQuery = ''.obs;
 
   static const tabs = ['Chats', 'Calls', 'Updates', 'Settings'];
-  static const chatFilters = ['All', 'Unread', 'Groups', 'Personal'];
+  static const chatFilters = [
+    'All',
+    'Unread',
+    'Groups',
+    'Personal',
+    'Archived',
+  ];
 
   void selectTab(int index) {
     selectedTabIndex.value = index;
@@ -35,6 +41,19 @@ class HomeController extends GetxController {
         break;
       case 'Settings':
         selectTab(3);
+        break;
+      case 'Message Requests':
+        Get.toNamed(AppRoutes.messageRequests);
+        break;
+      case 'Archived':
+        selectTab(0);
+        selectChatFilter('Archived');
+        break;
+      case 'Starred':
+        Get.toNamed(AppRoutes.starredMessages);
+        break;
+      case 'Media':
+        Get.toNamed(AppRoutes.chatMedia);
         break;
       default:
         Get.toNamed(AppRoutes.section(item));

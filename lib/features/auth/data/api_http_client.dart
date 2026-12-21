@@ -54,6 +54,31 @@ class ApiHttpClient {
     );
   }
 
+  Future<Map<String, dynamic>> patch(String path, Map<String, dynamic> body) {
+    final uri = _baseUri.replace(path: '${_baseUri.path}/$path');
+    return _send(
+      'PATCH',
+      path,
+      () => _client.patch(uri, headers: _headers, body: jsonEncode(body)),
+    );
+  }
+
+  Future<Map<String, dynamic>> delete(
+    String path, [
+    Map<String, dynamic>? body,
+  ]) {
+    final uri = _baseUri.replace(path: '${_baseUri.path}/$path');
+    return _send(
+      'DELETE',
+      path,
+      () => _client.delete(
+        uri,
+        headers: _headers,
+        body: body == null ? null : jsonEncode(body),
+      ),
+    );
+  }
+
   Map<String, String> get _headers => {
     'Accept': 'application/json',
     'Content-Type': 'application/json',

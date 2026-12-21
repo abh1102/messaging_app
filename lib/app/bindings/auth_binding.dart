@@ -18,6 +18,30 @@ import '../../features/auth/data/services/username_availability_service.dart';
 import '../../features/auth/data/services/verify_otp_service.dart';
 import '../../features/auth/presentation/controllers/login_controller.dart';
 import '../../features/auth/presentation/controllers/signup_controller.dart';
+import '../../features/chat/data/services/accept_message_request_service.dart';
+import '../../features/chat/data/services/add_group_members_service.dart';
+import '../../features/chat/data/services/archive_conversation_service.dart';
+import '../../features/chat/data/services/conversation_lock_service.dart';
+import '../../features/chat/data/services/create_group_service.dart';
+import '../../features/chat/data/services/create_private_chat_service.dart';
+import '../../features/chat/data/services/decline_message_request_service.dart';
+import '../../features/chat/data/services/dismiss_group_admin_service.dart';
+import '../../features/chat/data/services/edit_message_service.dart';
+import '../../features/chat/data/services/get_chat_media_service.dart';
+import '../../features/chat/data/services/get_conversations_service.dart';
+import '../../features/chat/data/services/get_declined_message_requests_service.dart';
+import '../../features/chat/data/services/get_message_requests_service.dart';
+import '../../features/chat/data/services/get_messages_service.dart';
+import '../../features/chat/data/services/get_poll_details_service.dart';
+import '../../features/chat/data/services/get_starred_messages_service.dart';
+import '../../features/chat/data/services/leave_group_service.dart';
+import '../../features/chat/data/services/make_group_admin_service.dart';
+import '../../features/chat/data/services/mark_conversation_read_service.dart';
+import '../../features/chat/data/services/mark_messages_opened_service.dart';
+import '../../features/chat/data/services/remove_group_member_service.dart';
+import '../../features/chat/data/services/send_message_service.dart';
+import '../../features/chat/data/services/update_group_service.dart';
+import '../../features/chat/data/services/vote_poll_service.dart';
 import '../../features/designer/data/services/designer_forgot_password_service.dart';
 import '../../features/designer/data/services/designer_login_service.dart';
 import '../../features/designer/data/services/designer_logout_service.dart';
@@ -35,8 +59,11 @@ class AuthBinding extends Bindings {
 
   @override
   void dependencies() {
+    // Keep the API client alive across route changes: GetX's route-scoped
+    // smart management deletes lazily-registered singletons when a route is
+    // disposed (e.g. login -> home), which would drop the auth token.
     if (apiClient == null) {
-      Get.lazyPut<ApiHttpClient>(() => ApiHttpClient(), fenix: true);
+      Get.put<ApiHttpClient>(ApiHttpClient(), permanent: true);
     } else {
       Get.put<ApiHttpClient>(apiClient!, permanent: true);
     }
@@ -92,6 +119,102 @@ class AuthBinding extends Bindings {
       fenix: true,
     );
     Get.lazyPut<LogoutService>(() => LogoutService(Get.find()), fenix: true);
+    Get.lazyPut<GetConversationsService>(
+      () => GetConversationsService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<CreatePrivateChatService>(
+      () => CreatePrivateChatService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<GetMessagesService>(
+      () => GetMessagesService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<SendMessageService>(
+      () => SendMessageService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<EditMessageService>(
+      () => EditMessageService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<MarkConversationReadService>(
+      () => MarkConversationReadService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<MarkMessagesOpenedService>(
+      () => MarkMessagesOpenedService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<GetStarredMessagesService>(
+      () => GetStarredMessagesService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<GetChatMediaService>(
+      () => GetChatMediaService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<ArchiveConversationService>(
+      () => ArchiveConversationService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<ConversationLockService>(
+      () => ConversationLockService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<VotePollService>(
+      () => VotePollService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<GetPollDetailsService>(
+      () => GetPollDetailsService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<GetMessageRequestsService>(
+      () => GetMessageRequestsService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<GetDeclinedMessageRequestsService>(
+      () => GetDeclinedMessageRequestsService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<AcceptMessageRequestService>(
+      () => AcceptMessageRequestService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<DeclineMessageRequestService>(
+      () => DeclineMessageRequestService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<CreateGroupService>(
+      () => CreateGroupService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<UpdateGroupService>(
+      () => UpdateGroupService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<AddGroupMembersService>(
+      () => AddGroupMembersService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<RemoveGroupMemberService>(
+      () => RemoveGroupMemberService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<MakeGroupAdminService>(
+      () => MakeGroupAdminService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<DismissGroupAdminService>(
+      () => DismissGroupAdminService(Get.find()),
+      fenix: true,
+    );
+    Get.lazyPut<LeaveGroupService>(
+      () => LeaveGroupService(Get.find()),
+      fenix: true,
+    );
     Get.lazyPut<DesignerSignupService>(
       () => DesignerSignupService(Get.find()),
       fenix: true,

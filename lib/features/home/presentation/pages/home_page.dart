@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../chat/presentation/widgets/new_chat_sheet.dart';
 import '../../../settings/presentation/pages/settings_page.dart';
 import '../controllers/home_controller.dart';
 import '../widgets/calls_page.dart';
@@ -32,12 +33,8 @@ class HomePage extends GetView<HomeController> {
         ),
         floatingActionButton: controller.selectedTabIndex.value == 0
             ? FloatingActionButton(
-                onPressed: () => Get.snackbar(
-                  'New chat',
-                  'Chat creation will be connected in a later phase.',
-                  snackPosition: SnackPosition.BOTTOM,
-                  margin: const EdgeInsets.all(16),
-                ),
+                tooltip: 'New chat',
+                onPressed: () => showNewChatSheet(context),
                 backgroundColor: AppColors.gold,
                 foregroundColor: AppColors.ink,
                 elevation: 3,

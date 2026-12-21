@@ -5,6 +5,12 @@ abstract final class AppRoutes {
   static const home = '/home';
   static const homeSection = '/home/section/:name';
   static const settingsSection = '/home/settings/:name';
+  static const chatDetail = '/chat/detail';
+  static const messageRequests = '/chat/requests';
+  static const createGroup = '/chat/group/create';
+  static const groupSettings = '/chat/group/settings';
+  static const chatMedia = '/chat/media';
+  static const starredMessages = '/chat/starred';
 
   static String section(String name) =>
       '/home/section/${Uri.encodeComponent(name)}';
